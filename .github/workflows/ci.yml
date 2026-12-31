@@ -1,32 +1,62 @@
-name: ci
+name: Public video playlist
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [playlist.txt]
 
-on: [push, pull_request]
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
-
-    permissions:
-      contents: write
-      
+    timeout-minutes: 45
     steps:
-      - name: Clone repository
-        uses: actions/checkout@v4
-
-      - name: Install yt-dlp and ffmpeg
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /config.txt
+            /playlist.txt
+          sparse-checkout-cone-mode: false
+      - name: Check for public YouTube links
         run: |
-          pipx install "yt-dlp[default]"
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg
-
-      - name: download
+          python - <<'PYTHON'
+          from pathlib import Path
+          from urllib.parse import urlsplit
+          lines = [s.strip() for s in Path('playlist.txt').read_text(encoding='utf-8-sig').splitlines()]
+          urls = [s for s in lines if s and not s.startswith(('#',';'))]
+          if not urls:
+              raise SystemExit("Add a public URL to playlist.txt first")
+          for value in urls:
+              url = urlsplit(value)
+              if (url.scheme != "https" or url.hostname not in {"youtube.com", "www.youtube.com", "youtu.be", "m.youtube.com"}
+                      or url.username or url.password):
+                  raise SystemExit("Use one public YouTube HTTPS URL per line")
+          PYTHON
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Install media tools
         run: |
-          git config --local user.email "justjavac@gmail.com"
-          git config --local user.name "迷渡"
-          git remote set-url origin https://${{ github.actor }}:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}
-          git pull --rebase
-          yt-dlp --no-js-runtimes --js-runtimes node --config-location config.txt
-          git add .
-          git diff --cached --quiet || git commit -m "download youtube video"
-          git push
+          python -m pip install --upgrade "yt-dlp[default]"
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y ffmpeg
+          fi
+      - name: Process the playlist
+        run: |
+          mkdir -p downloads
+          yt-dlp --ignore-config --config-location config.txt --retries 3 --fragment-retries 3
+      - name: Download result from this run
+        uses: actions/upload-artifact@v7
+        with:
+          name: videos-${{ github.run_id }}-${{ github.run_attempt }}
+          path: downloads/
+          retention-days: 7
+          compression-level: 0
+          if-no-files-found: error
