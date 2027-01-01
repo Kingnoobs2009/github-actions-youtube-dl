@@ -1,3 +1,7 @@
-z6wXBNFaTtE
-https://www.youtube.com/watch?v=NCKMMzVn1c8
-TQQPAU21ZUw
+# Public youtube-dl integration test clip. Replace with one authorized HTTPS link per line.
+https://www.youtube.com/watch?v=BaW_jenozKc
+
+# Previous sample links (disabled to prevent unintended bulk downloads)
+# https://www.youtube.com/watch?v=z6wXBNFaTtE
+# https://www.youtube.com/watch?v=NCKMMzVn1c8
+# https://www.youtube.com/watch?v=TQQPAU21ZUw
