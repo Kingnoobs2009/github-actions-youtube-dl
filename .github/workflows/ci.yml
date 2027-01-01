@@ -51,7 +51,17 @@ jobs:
       - name: Process the playlist
         run: |
           mkdir -p downloads
-          yt-dlp --ignore-config --config-location config.txt --retries 3 --fragment-retries 3
+          set -euo pipefail
+          options=()
+          # Keep the sample small. User-supplied playlists use config.txt.
+          if [[ "$(grep -Ev '^([#;]|[[:space:]]*$)' playlist.txt)" == 'https://www.youtube.com/watch?v=b9FtLCYZ6zs' ]]; then
+            options=(-f 'bv*[height<=360]/b[height<=360]' --max-filesize 40M --no-playlist)
+          fi
+          yt-dlp --ignore-config --config-location config.txt --retries 3 --fragment-retries 3 "${options[@]}"
+          find downloads -type f -size +0c -not -name '*.part*' -print -quit | grep -q . || {
+            echo '::error::No video file was downloaded. Check availability and size limits.'
+            exit 1
+          }
       - name: Download result from this run
         uses: actions/upload-artifact@v7
         with:

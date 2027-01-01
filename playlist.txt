@@ -1,5 +1,5 @@
-# Public youtube-dl integration test clip. Replace with one authorized HTTPS link per line.
-https://www.youtube.com/watch?v=BaW_jenozKc
+# Silent NASA Earth observation footage for a small integration check. Replace with one authorized HTTPS link per line.
+https://www.youtube.com/watch?v=b9FtLCYZ6zs
 
 # Previous sample links (disabled to prevent unintended bulk downloads)
 # https://www.youtube.com/watch?v=z6wXBNFaTtE
