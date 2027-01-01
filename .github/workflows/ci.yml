@@ -17,24 +17,13 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: |
+            /checked_download.py
+            /test_checked_download.py
+            /playlist.py
+            /test_playlist.py
             /config.txt
             /playlist.txt
           sparse-checkout-cone-mode: false
-      - name: Check for public YouTube links
-        run: |
-          python - <<'PYTHON'
-          from pathlib import Path
-          from urllib.parse import urlsplit
-          lines = [s.strip() for s in Path('playlist.txt').read_text(encoding='utf-8-sig').splitlines()]
-          urls = [s for s in lines if s and not s.startswith(('#',';'))]
-          if not urls:
-              raise SystemExit("Add a public URL to playlist.txt first")
-          for value in urls:
-              url = urlsplit(value)
-              if (url.scheme != "https" or url.hostname not in {"youtube.com", "www.youtube.com", "youtu.be", "m.youtube.com"}
-                      or url.username or url.password):
-                  raise SystemExit("Use one public YouTube HTTPS URL per line")
-          PYTHON
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
@@ -43,25 +32,18 @@ jobs:
           deno-version: v2.x
       - name: Install media tools
         run: |
-          python -m pip install --upgrade "yt-dlp[default]"
-          if ! command -v ffmpeg >/dev/null; then
+          python -m pip install --upgrade --pre "yt-dlp[default]"
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
             sudo apt-get update -qq
             sudo apt-get install -y ffmpeg
           fi
+          yt-dlp --version
+          deno --version
+          ffprobe -version | head -n 1
+      - name: Check URL parsing, local transfer and media validation
+        run: python -m unittest -v test_checked_download test_playlist
       - name: Process the playlist
-        run: |
-          mkdir -p downloads
-          set -euo pipefail
-          options=()
-          # Keep the sample small. User-supplied playlists use config.txt.
-          if [[ "$(grep -Ev '^([#;]|[[:space:]]*$)' playlist.txt)" == 'https://www.youtube.com/watch?v=b9FtLCYZ6zs' ]]; then
-            options=(-f 'bv*[height<=360]/b[height<=360]' --max-filesize 40M --no-playlist)
-          fi
-          yt-dlp --ignore-config --config-location config.txt --retries 3 --fragment-retries 3 "${options[@]}"
-          find downloads -type f -size +0c -not -name '*.part*' -print -quit | grep -q . || {
-            echo '::error::No video file was downloaded. Check availability and size limits.'
-            exit 1
-          }
+        run: python playlist.py
       - name: Download result from this run
         uses: actions/upload-artifact@v7
         with:
